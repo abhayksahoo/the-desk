@@ -14,18 +14,22 @@ FEEDS = {
 }
 
 ITEMS_PER_FEED = 10
-ASSET_CLASSES = ["equities", "bonds", "gold", "currency"]
+# Must match the exact casing of the "Asset Class" single-select options in Airtable.
+ASSET_CLASSES = ["Equities", "Bonds", "Gold", "Currency"]
 
 # Headlines sent to Gemini per request. Kept well under output-token limits
 # so a single overloaded response doesn't cost the whole batch.
 CLASSIFY_CHUNK_SIZE = 15
 
 # Tried in order; falls through to the next if a model is overloaded/unavailable.
+# "-latest" aliases are preferred since Google keeps them pointed at whatever
+# model is current, rather than pinning to a specific version that may later
+# be retired for new API keys.
 GEMINI_MODEL_FALLBACKS = [
-    "gemini-2.5-flash",
+    "gemini-flash-lite-latest",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-latest",
     "gemini-2.0-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-1.5-flash",
 ]
 
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]

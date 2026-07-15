@@ -65,25 +65,37 @@ def _call_gemini(prompt):
     raise RuntimeError(f"All Gemini model fallbacks failed. Last error: {last_error}")
 
 
+# Maps Gemini's (lowercase) output onto the exact casing of Airtable's select options.
+_ASSET_CLASS_BY_LOWER = {a.lower(): a for a in config.ASSET_CLASSES}
+_DEFAULT_ASSET_CLASS = config.ASSET_CLASSES[0]
+
+
+def _normalize_asset_class(raw, index):
+    lowered = raw.strip().lower()
+    if lowered in _ASSET_CLASS_BY_LOWER:
+        return _ASSET_CLASS_BY_LOWER[lowered]
+    fallback = next((v for k, v in _ASSET_CLASS_BY_LOWER.items() if k in lowered), None)
+    if fallback is None:
+        logger.warning(
+            "Unrecognized asset class %r for item %d, defaulting to %s", raw, index, _DEFAULT_ASSET_CLASS
+        )
+        return _DEFAULT_ASSET_CLASS
+    return fallback
+
+
 def _parse_response(text, items):
     parsed_by_index = {}
     for match in ITEM_BLOCK_RE.finditer(text):
         index = int(match.group(1)) - 1
-        asset_class = match.group(2).strip().lower()
+        asset_class = _normalize_asset_class(match.group(2), index)
         relevance = " ".join(match.group(3).strip().splitlines()).strip()
-        if asset_class not in config.ASSET_CLASSES:
-            fallback = next((a for a in config.ASSET_CLASSES if a in asset_class), None)
-            if fallback is None:
-                logger.warning("Unrecognized asset class %r for item %d, defaulting to equities", asset_class, index)
-                fallback = "equities"
-            asset_class = fallback
         parsed_by_index[index] = (asset_class, relevance)
 
     classified = []
     for i, item in enumerate(items):
         if i not in parsed_by_index:
             logger.warning("No classification returned for headline: %s", item["Headline"])
-            asset_class, relevance = "equities", ""
+            asset_class, relevance = _DEFAULT_ASSET_CLASS, ""
         else:
             asset_class, relevance = parsed_by_index[i]
         classified.append({**item, "Asset Class": asset_class, "Market Relevance": relevance})
