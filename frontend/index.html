@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>The Desk — Today's Brief</title>
+<style>
+  body {
+    font-family: -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    max-width: 900px;
+    margin: 48px auto;
+    padding: 0 20px 60px;
+    color: #1c2430;
+    background: #f5f4ef;
+  }
+
+  h1 { font-size: 22px; margin: 0 0 4px; }
+
+  p.sub { color: #5b6270; margin: 0 0 24px; font-size: 14px; }
+
+  button {
+    background: #1c2430;
+    color: #fff;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  button:disabled { opacity: 0.6; cursor: default; }
+
+  #status { margin-top: 16px; font-size: 13.5px; color: #5b6270; }
+
+  #status.error { color: #9c4b45; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 24px;
+    font-size: 13.5px;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid #d8d5c9;
+    vertical-align: top;
+  }
+
+  th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #5b6270;
+  }
+
+  td:first-child { max-width: 360px; }
+
+  a { color: #1c2430; }
+
+  .asset-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #e6ece2;
+    color: #43613c;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+  <h1>The Desk</h1>
+  <p class="sub">Rung 3 &middot; headline classification pipeline</p>
+
+  <button id="run-btn">Get Today's Brief</button>
+  <div id="status"></div>
+
+  <table id="results" hidden>
+    <thead>
+      <tr>
+        <th>Headline</th>
+        <th>Asset Class</th>
+        <th>Market Relevance</th>
+      </tr>
+    </thead>
+    <tbody id="results-body"></tbody>
+  </table>
+
+  <script>
+    const API_URL = "http://localhost:8000/brief";
+
+    const btn = document.getElementById("run-btn");
+    const status = document.getElementById("status");
+    const table = document.getElementById("results");
+    const tbody = document.getElementById("results-body");
+
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      status.className = "";
+      status.textContent = "Fetching feeds, classifying with Gemini, writing to Airtable — this can take under a minute.";
+      table.hidden = true;
+      tbody.innerHTML = "";
+
+      try {
+        const response = await fetch(API_URL);
+        if (!response.ok) {
+          throw new Error(`Server returned ${response.status}`);
+        }
+        const data = await response.json();
+
+        data.rows.forEach((row) => {
+          const tr = document.createElement("tr");
+
+          const headlineCell = document.createElement("td");
+          const link = document.createElement("a");
+          link.href = row["Source Link"];
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = row["Headline"];
+          headlineCell.appendChild(link);
+
+          const assetCell = document.createElement("td");
+          const tag = document.createElement("span");
+          tag.className = "asset-tag";
+          tag.textContent = row["Asset Class"];
+          assetCell.appendChild(tag);
+
+          const relevanceCell = document.createElement("td");
+          relevanceCell.textContent = row["Market Relevance"];
+
+          tr.append(headlineCell, assetCell, relevanceCell);
+          tbody.appendChild(tr);
+        });
+
+        status.textContent = `${data.count} headlines classified and saved to Airtable.`;
+        table.hidden = false;
+      } catch (err) {
+        status.className = "error";
+        status.textContent = `Something went wrong: ${err.message}. Is the API server running at localhost:8000?`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
