@@ -89,7 +89,9 @@
   </table>
 
   <script>
-    const API_URL = "http://localhost:8000/brief";
+    // Relative, not absolute — the API serves this page itself now, so this
+    // works unchanged whether it's running on localhost or on Render.
+    const API_URL = "/brief";
 
     const btn = document.getElementById("run-btn");
     const status = document.getElementById("status");
