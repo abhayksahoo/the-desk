@@ -14,7 +14,9 @@ FEEDS = {
 }
 
 ITEMS_PER_FEED = 10
-# Must match the exact casing of the "Asset Class" single-select options in Airtable.
+# Must match the exact casing of the "Asset Class" single-select options in Airtable
+# (airtable_client.py, kept as reference/fallback) and is used as-is in Supabase's
+# "briefs.asset_class" text column for consistency.
 ASSET_CLASSES = ["Equities", "Bonds", "Gold", "Currency"]
 
 # Headlines sent to Gemini per request. Kept well under output-token limits
@@ -33,6 +35,12 @@ GEMINI_MODEL_FALLBACKS = [
 ]
 
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
+
+# Kept for airtable_client.py, which stays in the repo as a reference/fallback
+# even though the live pipeline now writes to Supabase instead.
 AIRTABLE_API_KEY = os.environ["AIRTABLE_API_KEY"]
 AIRTABLE_BASE_ID = os.environ["AIRTABLE_BASE_ID"]
 AIRTABLE_TABLE_NAME = os.environ["AIRTABLE_TABLE_NAME"]
+
+SUPABASE_URL = os.environ["SUPABASE_URL"]
+SUPABASE_KEY = os.environ["SUPABASE_KEY"]

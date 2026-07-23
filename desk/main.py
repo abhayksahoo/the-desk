@@ -1,6 +1,6 @@
 import logging
 
-from . import airtable_client, classifier, config, feeds
+from . import classifier, config, feeds, supabase_client
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("the_desk_pipeline")
@@ -15,9 +15,9 @@ def run():
     classified = classifier.classify_items(items)
     logger.info("Classified %d headlines", len(classified))
 
-    logger.info("Writing to Airtable...")
-    written = airtable_client.write_items(classified)
-    logger.info("Wrote %d rows to Airtable table '%s'", written, config.AIRTABLE_TABLE_NAME)
+    logger.info("Writing to Supabase...")
+    written = supabase_client.write_items(classified)
+    logger.info("Wrote %d rows to Supabase table '%s'", written, supabase_client.TABLE_NAME)
 
 
 if __name__ == "__main__":
