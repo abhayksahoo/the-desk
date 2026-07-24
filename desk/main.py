@@ -1,6 +1,6 @@
 import logging
 
-from . import classifier, config, feeds, supabase_client
+from . import classifier, config, embeddings, feeds, supabase_client
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("the_desk_pipeline")
@@ -15,8 +15,12 @@ def run():
     classified = classifier.classify_items(items)
     logger.info("Classified %d headlines", len(classified))
 
+    logger.info("Generating embeddings...")
+    embedded = embeddings.embed_items(classified)
+    logger.info("Embedded %d headlines", len(embedded))
+
     logger.info("Writing to Supabase...")
-    written = supabase_client.write_items(classified)
+    written = supabase_client.write_items(embedded)
     logger.info("Wrote %d rows to Supabase table '%s'", written, supabase_client.TABLE_NAME)
 
 

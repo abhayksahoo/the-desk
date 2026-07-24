@@ -1,11 +1,12 @@
 """The Desk's web server: serves the frontend and runs the pipeline on demand.
 
-GET / serves frontend/index.html. GET /brief runs the Rung 3 pipeline end to end and
+GET / serves frontend/index.html. GET /brief runs the Rung 3/5 pipeline end to end and
 returns the result as JSON: it fetches this run's headlines from the 6 RSS feeds
 (desk.feeds), classifies each one's asset class and market relevance via Gemini
-(desk.classifier), writes the results to Supabase (desk.supabase_client), and returns
-the exact rows that were saved — including each row's id — so a caller never has to
-open Supabase to see the result. GET /health is a plain liveness check for uptime
+(desk.classifier), generates an embedding per headline via Gemini (desk.embeddings),
+writes the results to Supabase (desk.supabase_client), and returns the saved rows
+(minus the embedding vector, which the frontend has no use for) so a caller never has
+to open Supabase to see the result. GET /health is a plain liveness check for uptime
 monitoring.
 """
 
@@ -16,7 +17,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
-from . import classifier, feeds, supabase_client
+from . import classifier, embeddings, feeds, supabase_client
 
 FRONTEND_INDEX = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
 
@@ -47,8 +48,12 @@ def health():
 def get_brief():
     items = feeds.fetch_all()
     classified = classifier.classify_items(items)
-    saved = supabase_client.create_records(classified)
-    return {"count": len(saved), "rows": saved}
+    embedded = embeddings.embed_items(classified)
+    saved = supabase_client.create_records(embedded)
+    # Drop the 768-float embedding vector before it goes over the wire --
+    # the frontend never uses it, and it'd needlessly bloat the response.
+    rows = [{k: v for k, v in row.items() if k != "Embedding"} for row in saved]
+    return {"count": len(rows), "rows": rows}
 
 
 if __name__ == "__main__":
