@@ -39,3 +39,23 @@ def create_records(items):
 def write_items(items):
     """Like airtable_client.write_items: writes items, returns how many rows were written."""
     return len(create_records(items))
+
+
+SEARCH_MATCH_FUNCTION = "match_briefs"
+
+
+def _from_search_row(row):
+    # match_briefs() doesn't select "embedding" back out, so only map the columns
+    # actually present, then add "id" and the search-specific "similarity" score.
+    mapped = {field: row[column] for field, column in COLUMN_MAP.items() if column in row}
+    mapped["id"] = row["id"]
+    mapped["Similarity"] = row["similarity"]
+    return mapped
+
+
+def search_similar(embedding, limit=5):
+    """Runs match_briefs() (pgvector cosine-distance search, see
+    desk/migrations/002_match_briefs_function.sql) and returns the top `limit`
+    closest rows, shaped like the rest of this module's Title Case output."""
+    response = _client.rpc(SEARCH_MATCH_FUNCTION, {"query_embedding": embedding, "match_count": limit}).execute()
+    return [_from_search_row(row) for row in response.data]

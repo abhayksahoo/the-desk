@@ -2,13 +2,9 @@ import logging
 import re
 import time
 
-import requests
-
-from . import config
+from . import config, gemini_client
 
 logger = logging.getLogger(__name__)
-
-GEMINI_URL_TEMPLATE = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 PROMPT_TEMPLATE = """You are a financial markets analyst. For each numbered headline below, classify it.
 
@@ -38,31 +34,6 @@ ITEM_BLOCK_RE = re.compile(
 def _build_prompt(items):
     headlines = "\n".join(f"{i + 1}. {item['Headline']}" for i, item in enumerate(items))
     return PROMPT_TEMPLATE.format(headlines=headlines)
-
-
-def _call_gemini(prompt):
-    last_error = None
-    for model in config.GEMINI_MODEL_FALLBACKS:
-        url = GEMINI_URL_TEMPLATE.format(model=model)
-        try:
-            response = requests.post(
-                url,
-                params={"key": config.GEMINI_API_KEY},
-                json={"contents": [{"parts": [{"text": prompt}]}]},
-                timeout=60,
-            )
-            if response.status_code == 429 or response.status_code >= 500:
-                last_error = f"{model} returned {response.status_code}: {response.text[:200]}"
-                logger.warning("Gemini model %s unavailable, trying next fallback", model)
-                continue
-            response.raise_for_status()
-            data = response.json()
-            return data["candidates"][0]["content"]["parts"][0]["text"], model
-        except (requests.RequestException, KeyError, IndexError) as exc:
-            last_error = f"{model} failed: {exc}"
-            logger.warning("Gemini model %s errored (%s), trying next fallback", model, exc)
-            continue
-    raise RuntimeError(f"All Gemini model fallbacks failed. Last error: {last_error}")
 
 
 # Maps Gemini's (lowercase) output onto the exact casing of Airtable's select options.
@@ -106,7 +77,7 @@ def classify_items(items):
     classified = []
     for start in range(0, len(items), config.CLASSIFY_CHUNK_SIZE):
         chunk = items[start : start + config.CLASSIFY_CHUNK_SIZE]
-        text, model_used = _call_gemini(_build_prompt(chunk))
+        text, model_used = gemini_client.call_generate_content(_build_prompt(chunk))
         logger.info("Classified %d headlines with %s", len(chunk), model_used)
         classified.extend(_parse_response(text, chunk))
         time.sleep(1)
