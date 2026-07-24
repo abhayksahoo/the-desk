@@ -13,6 +13,7 @@ COLUMN_MAP = {
     "Source Link": "source_link",
     "Market Relevance": "market_relevance",
     "Date": "date",
+    "Embedding": "embedding",
 }
 
 _client = create_client(config.SUPABASE_URL, config.SUPABASE_KEY)

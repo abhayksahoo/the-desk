@@ -19,8 +19,9 @@ ITEMS_PER_FEED = 10
 # "briefs.asset_class" text column for consistency.
 ASSET_CLASSES = ["Equities", "Bonds", "Gold", "Currency"]
 
-# Headlines sent to Gemini per request. Kept well under output-token limits
-# so a single overloaded response doesn't cost the whole batch.
+# Headlines sent to Gemini per request (both classification and embedding
+# batches). Kept well under output-token limits so a single overloaded
+# response doesn't cost the whole batch.
 CLASSIFY_CHUNK_SIZE = 15
 
 # Tried in order; falls through to the next if a model is overloaded/unavailable.
@@ -32,6 +33,20 @@ GEMINI_MODEL_FALLBACKS = [
     "gemini-3.1-flash-lite",
     "gemini-flash-latest",
     "gemini-2.0-flash",
+]
+
+# Must match the "briefs.embedding" column's vector(768) dimension in
+# desk/migrations/001_create_briefs.sql. Gemini's embedding models default to
+# 3072-dim output; this is passed explicitly as output_dimensionality on every
+# embed request to scale that down.
+EMBEDDING_DIMENSIONS = 768
+
+# Tried in order, same fallback pattern as GEMINI_MODEL_FALLBACKS. Preview
+# models are listed last since they're the least stable.
+EMBEDDING_MODEL_FALLBACKS = [
+    "gemini-embedding-001",
+    "gemini-embedding-2",
+    "gemini-embedding-2-preview",
 ]
 
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
