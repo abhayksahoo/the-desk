@@ -6,8 +6,10 @@ returns the result as JSON: it fetches this run's headlines from the 6 RSS feeds
 (desk.classifier), generates an embedding per headline via Gemini (desk.embeddings),
 writes the results to Supabase (desk.supabase_client), and returns the saved rows
 (minus the embedding vector, which the frontend has no use for) so a caller never has
-to open Supabase to see the result. GET /health is a plain liveness check for uptime
-monitoring.
+to open Supabase to see the result. GET /ask?question=... answers a question about
+what's already stored: embeds the question, retrieves the 5 closest briefs via
+pgvector similarity search, and asks Gemini to answer using only that context
+(desk.ask). GET /health is a plain liveness check for uptime monitoring.
 """
 
 import os
@@ -17,7 +19,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
-from . import classifier, embeddings, feeds, supabase_client
+from . import ask, classifier, embeddings, feeds, supabase_client
 
 FRONTEND_INDEX = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
 
@@ -54,6 +56,11 @@ def get_brief():
     # the frontend never uses it, and it'd needlessly bloat the response.
     rows = [{k: v for k, v in row.items() if k != "Embedding"} for row in saved]
     return {"count": len(rows), "rows": rows}
+
+
+@app.get("/ask")
+def ask_question(question: str):
+    return ask.answer_question(question)
 
 
 if __name__ == "__main__":
