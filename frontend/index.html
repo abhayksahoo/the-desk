@@ -29,9 +29,9 @@
 
   button:disabled { opacity: 0.6; cursor: default; }
 
-  #status { margin-top: 16px; font-size: 13.5px; color: #5b6270; }
+  #status, #ask-status { margin-top: 16px; font-size: 13.5px; color: #5b6270; }
 
-  #status.error { color: #9c4b45; }
+  #status.error, #ask-status.error { color: #9c4b45; }
 
   table {
     width: 100%;
@@ -68,6 +68,68 @@
     color: #43613c;
     white-space: nowrap;
   }
+
+  .ask-section {
+    margin-top: 40px;
+    padding-top: 24px;
+    border-top: 1px solid #d8d5c9;
+  }
+
+  h2 { font-size: 16px; margin: 0 0 12px; }
+
+  .ask-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .ask-row input {
+    flex: 1;
+    padding: 9px 12px;
+    font-size: 14px;
+    border: 1px solid #d8d5c9;
+    border-radius: 6px;
+    font-family: inherit;
+  }
+
+  .ask-row input:disabled { opacity: 0.6; }
+
+  #answer-box {
+    margin-top: 20px;
+    padding: 16px 18px;
+    background: #fff;
+    border: 1px solid #d8d5c9;
+    border-radius: 8px;
+  }
+
+  #answer-text {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.6;
+  }
+
+  #sources-details { margin-top: 14px; }
+
+  #sources-details summary {
+    cursor: pointer;
+    font-size: 12.5px;
+    color: #5b6270;
+  }
+
+  #sources-list {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  #sources-list li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 13px;
+  }
 </style>
 </head>
 <body>
@@ -88,10 +150,30 @@
     <tbody id="results-body"></tbody>
   </table>
 
+  <div class="ask-section">
+    <h2>Ask a question</h2>
+    <form id="ask-form">
+      <div class="ask-row">
+        <input type="text" id="question-input" placeholder="e.g. What's happening with RBI policy?">
+        <button type="submit" id="ask-btn">Ask</button>
+      </div>
+    </form>
+    <div id="ask-status"></div>
+
+    <div id="answer-box" hidden>
+      <p id="answer-text"></p>
+      <details id="sources-details">
+        <summary>Sources used (<span id="sources-count">0</span>)</summary>
+        <ul id="sources-list"></ul>
+      </details>
+    </div>
+  </div>
+
   <script>
     // Relative, not absolute — the API serves this page itself now, so this
     // works unchanged whether it's running on localhost or on Render.
-    const API_URL = "/brief";
+    const BRIEF_URL = "/brief";
+    const ASK_URL = "/ask";
 
     const btn = document.getElementById("run-btn");
     const status = document.getElementById("status");
@@ -106,7 +188,7 @@
       tbody.innerHTML = "";
 
       try {
-        const response = await fetch(API_URL);
+        const response = await fetch(BRIEF_URL);
         if (!response.ok) {
           throw new Error(`Server returned ${response.status}`);
         }
@@ -136,13 +218,76 @@
           tbody.appendChild(tr);
         });
 
-        status.textContent = `${data.count} headlines classified and saved to Airtable.`;
+        status.textContent = `${data.count} headlines classified and saved to Supabase.`;
         table.hidden = false;
       } catch (err) {
         status.className = "error";
         status.textContent = `Something went wrong: ${err.message}. Is the API server running at localhost:8000?`;
       } finally {
         btn.disabled = false;
+      }
+    });
+
+    const askForm = document.getElementById("ask-form");
+    const questionInput = document.getElementById("question-input");
+    const askBtn = document.getElementById("ask-btn");
+    const askStatus = document.getElementById("ask-status");
+    const answerBox = document.getElementById("answer-box");
+    const answerText = document.getElementById("answer-text");
+    const sourcesList = document.getElementById("sources-list");
+    const sourcesCount = document.getElementById("sources-count");
+
+    askForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const question = questionInput.value.trim();
+      askStatus.className = "";
+
+      if (!question) {
+        askStatus.className = "error";
+        askStatus.textContent = "Type a question first.";
+        return;
+      }
+
+      askBtn.disabled = true;
+      questionInput.disabled = true;
+      askStatus.textContent = "Thinking — this can take under a minute.";
+      answerBox.hidden = true;
+
+      try {
+        const url = `${ASK_URL}?question=${encodeURIComponent(question)}`;
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(`Server returned ${response.status}`);
+        }
+        const data = await response.json();
+
+        answerText.textContent = data.answer;
+
+        sourcesList.innerHTML = "";
+        data.sources.forEach((source) => {
+          const li = document.createElement("li");
+
+          const tag = document.createElement("span");
+          tag.className = "asset-tag";
+          tag.textContent = source["Asset Class"];
+
+          const headline = document.createElement("span");
+          headline.textContent = source["Headline"];
+
+          li.append(tag, headline);
+          sourcesList.appendChild(li);
+        });
+        sourcesCount.textContent = data.sources.length;
+
+        askStatus.textContent = "";
+        answerBox.hidden = false;
+      } catch (err) {
+        askStatus.className = "error";
+        askStatus.textContent = `Something went wrong: ${err.message}. Is the API server running at localhost:8000?`;
+      } finally {
+        askBtn.disabled = false;
+        questionInput.disabled = false;
       }
     });
   </script>
